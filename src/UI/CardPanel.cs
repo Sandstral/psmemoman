@@ -141,6 +141,17 @@ public sealed class CardPanel : Panel
         return b;
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            // components that are not part of the Controls collection are not disposed automatically
+            _tip.Dispose();
+            _ctx.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
     // ================================================================== painting
 
     protected override void OnPaint(PaintEventArgs e)
@@ -480,7 +491,7 @@ public sealed class CardPanel : Panel
                     try
                     {
                         saves.AddRange(SaveFormats.LoadAny(p, warnings, new SaveFormats.Rescue()));
-                        warnings.RemoveAll(w => w.StartsWith(Path.GetFileName(p) + ":"));
+                        warnings.RemoveAll(w => w.StartsWith(Path.GetFileName(p) + ":", StringComparison.Ordinal));
                     }
                     catch (Exception ex) { warnings.Add(L.T($"{Path.GetFileName(p)}: auch der Rettungsimport ist gescheitert – {ex.Message}", $"{Path.GetFileName(p)}: the rescue import failed as well – {ex.Message}")); }
                 }
@@ -513,7 +524,7 @@ public sealed class CardPanel : Panel
         {
             Caption = L.T("Savegame existiert bereits", "Save already exists"),
             Heading = L.T($"„{existing.Name}“ ist bereits auf {Card.DisplayName}.", $"\"{existing.Name}\" is already on {Card.DisplayName}."),
-            Text = L.T("Vorhanden:  ", "Existing:  ") + $"{existing.Title}  ({Theme.FormatSize(existing.Size)}{(existing.Modified is { } m ? ", " + m.ToString("dd.MM.yyyy HH:mm") : "")})\n" +
+            Text = L.T("Vorhanden:  ", "Existing:  ") + $"{existing.Title}  ({Theme.FormatSize(existing.Size)}{(existing.Modified is { } m ? ", " + m.ToString(Theme.DateFormat, System.Globalization.CultureInfo.InvariantCulture) : "")})\n" +
                    L.T("Neu:            ", "New:            ") + $"{incoming.Title}  ({Theme.FormatSize(incoming.Size)})\n\n" +
                    L.T("Beim Ersetzen wird der vorhandene Save überschrieben. Vor dem Speichern der Karte wird automatisch ein Backup der Kartendatei angelegt.",
                        "Replacing overwrites the existing save. Before the card is saved, a backup of the card file is created automatically."),

@@ -108,6 +108,33 @@ public static class SaveFormats
 
     public static string RescueTag => L.T("Rettungsimport (ohne Gewähr)", "Rescue import (no guarantee)");
 
+    /// <summary>Upper limit for unpacked data (a PS2 card holds at most 64 MB) – protects against "zip bombs".</summary>
+    const long MaxUnpacked = 64L * 1024 * 1024;
+
+    /// <summary>Copies a (decompression) stream, but never more than <paramref name="cap"/> bytes.</summary>
+    static void CopyCapped(Stream src, Stream dst, long cap, string what)
+    {
+        var buf = new byte[16384];
+        long total = 0;
+        int n;
+        while ((n = src.Read(buf, 0, buf.Length)) > 0)
+        {
+            total += n;
+            if (total > cap)
+                throw new InvalidDataException(L.T($"{what}: entpackte Daten sind unplausibel groß (> {cap / (1024 * 1024)} MB).",
+                                                   $"{what}: unpacked data is implausibly large (> {cap / (1024 * 1024)} MB)."));
+            dst.Write(buf, 0, n);
+        }
+    }
+
+    static byte[] ReadEntry(ZipArchiveEntry e)
+    {
+        using var st = e.Open();
+        using var ms = new MemoryStream();
+        CopyCapped(st, ms, MaxUnpacked, e.FullName);
+        return ms.ToArray();
+    }
+
     static byte[] Take(byte[] d, long off, long len, Rescue? rx, string what)
     {
         if (len < 0 || len > 64L * 1024 * 1024) throw new InvalidDataException(L.T($"{what}: Größenangabe ungültig.", $"{what}: invalid size."));
@@ -395,12 +422,11 @@ public static class SaveFormats
         using (var zs = new ZLibStream(new MemoryStream(dec), CompressionMode.Decompress))
         using (var outMs = new MemoryStream())
         {
-            if (rx == null) zs.CopyTo(outMs);
+            if (rx == null) CopyCapped(zs, outMs, MaxUnpacked, "CBS");
             else
             {
                 // read in small pieces so everything before the damage is kept
-                var buf = new byte[4096];
-                try { int n; while ((n = zs.Read(buf, 0, buf.Length)) > 0) outMs.Write(buf, 0, n); }
+                try { CopyCapped(zs, outMs, MaxUnpacked, "CBS"); }
                 catch (Exception ex) { rx.Problems.Add(L.T($"Entpacken nach {outMs.Length:#,0} Bytes abgebrochen ({ex.GetType().Name})", $"unpacking aborted after {outMs.Length:#,0} bytes ({ex.GetType().Name})")); }
             }
             body = outMs.ToArray();
@@ -629,7 +655,7 @@ public static class SaveFormats
             int slash = full.LastIndexOf('/');
             string folder = slash < 0 ? "" : full[..slash];
             byte[] data;
-            using (var st = e.Open()) using (var ms = new MemoryStream()) { st.CopyTo(ms); data = ms.ToArray(); }
+            data = ReadEntry(e);
             // save files inside the zip
             string ext = Path.GetExtension(e.Name).ToLowerInvariant();
             if (ext is ".psu" or ".max" or ".cbs" or ".sps" or ".xps" or ".psv" or ".mcs" or ".psx" or ".mcb" or ".mcx" or ".pda")
@@ -650,8 +676,8 @@ public static class SaveFormats
                 {
                     try
                     {
-                        using var st = e.Open(); using var ms = new MemoryStream(); st.CopyTo(ms);
-                        res.AddRange(LoadBytes(ms.ToArray(), e.Name, warnings, rx == null ? null : new Rescue()));
+                        var entryData = ReadEntry(e);
+                        res.AddRange(LoadBytes(entryData, e.Name, warnings, rx == null ? null : new Rescue()));
                     }
                     catch (Exception ex) { warnings?.Add($"{e.FullName}: {ex.Message}"); }
                 }
@@ -661,9 +687,9 @@ public static class SaveFormats
             var s = new Ps2Save { DirName = dirName };
             foreach (var e in entries.OrderBy(x => x.Name.Equals("icon.sys", StringComparison.OrdinalIgnoreCase) ? 0 : 1))
             {
-                using var st = e.Open(); using var ms = new MemoryStream(); st.CopyTo(ms);
+                var entryData = ReadEntry(e);
                 var t = Ps2Tod.FromDateTime(e.LastWriteTime.LocalDateTime);
-                s.Files.Add(new Ps2SaveFile { Name = e.Name, Data = ms.ToArray(), Created = t, Modified = t });
+                s.Files.Add(new Ps2SaveFile { Name = e.Name, Data = entryData, Created = t, Modified = t });
             }
             res.Add(new SaveGame { Ps2 = s });
         }

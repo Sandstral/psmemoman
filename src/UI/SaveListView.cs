@@ -214,7 +214,7 @@ public sealed class SaveListView : Control
         y += hs;
         string info = it.Platform == Platform.PS1
             ? L.T($"{it.Blocks} Block{(it.Blocks == 1 ? "" : "e")} · {Theme.FormatSize(it.Size)}", $"{it.Blocks} block{(it.Blocks == 1 ? "" : "s")} · {Theme.FormatSize(it.Size)}")
-            : Theme.FormatSize(it.Size) + (it.Modified is { } m ? " · " + m.ToString("dd.MM.yyyy HH:mm") : "");
+            : Theme.FormatSize(it.Size) + (it.Modified is { } m ? " · " + m.ToString(Theme.DateFormat, System.Globalization.CultureInfo.InvariantCulture) : "");
         Color infoColor = sel ? Theme.Text : Theme.Dim;
         if (it.Damaged)
         {

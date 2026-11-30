@@ -59,6 +59,10 @@ public static class Theme
         _ => "?"
     };
 
+    /// <summary>Date formats per UI language (culture independent).</summary>
+    public static string DateFormat => L.En ? "yyyy-MM-dd HH:mm" : "dd.MM.yyyy HH:mm";
+    public static string DateFormatSec => L.En ? "yyyy-MM-dd HH:mm:ss" : "dd.MM.yyyy HH:mm:ss";
+
     public static string FormatSize(long bytes)
     {
         if (bytes < 1024) return $"{bytes} B";
@@ -144,7 +148,7 @@ public sealed class AppSettings
     public int WindowH { get; set; }
     public bool Maximized { get; set; }
 
-    static string PathFile => Path.Combine(AppContext.BaseDirectory, "MemcardManager.settings.json");
+    static string PathFile => Path.Combine(AppPaths.DataDir, "MemcardManager.settings.json");
 
     public static AppSettings Load()
     {

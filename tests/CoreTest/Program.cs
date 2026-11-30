@@ -238,12 +238,15 @@ foreach (var (mb, ecc) in new[] { (8, true), (8, false), (16, true) })
     bad.Delete(dmg!);
     Check(healthyBefore.All(h => bad.Find(h.Name) is { } x && SaveFormats.SameContent(h, x.Save)), "Löschen des beschädigten Saves lässt andere Saves unversehrt");
 
-    // copy of the user card with 80 lost clusters
+    // copy of a user card with lost clusters (count depends on the card)
     var lostCard = (Ps2Card)CardIO.Open(Path.Combine(testDir, "user_Mcd002.ps2"));
     long freeBefore = lostCard.FreeBytes;
+    int lostBefore = lostCard.Check().Where(m => m.Contains("verlorene", StringComparison.Ordinal))
+        .Select(m => int.Parse(m.Split(' ')[0], System.Globalization.CultureInfo.InvariantCulture)).FirstOrDefault();
     var before = lostCard.Entries.Select(e => e.Save.Clone()).ToList();
     var rep2 = lostCard.Repair();
-    Check(lostCard.FreeBytes == freeBefore + 80 * 1024 && lostCard.Check().Count == 0, $"80 verlorene Cluster freigegeben: {string.Join(" ", rep2)}");
+    Check(lostCard.FreeBytes == freeBefore + lostBefore * 1024L && lostCard.Check().Count == 0,
+        $"{lostBefore} verlorene Cluster freigegeben: {string.Join(" ", rep2)}");
     Check(before.All(h => lostCard.Find(h.Name) is { } x && SaveFormats.SameContent(h, x.Save)), "Alle Saves nach Reparatur identisch");
     string repaired = Path.Combine(outDir, "repaired_Mcd002.ps2");
     lostCard.Commit(repaired);
@@ -310,6 +313,18 @@ foreach (var (mb, ecc) in new[] { (8, true), (8, false), (16, true) })
     var rescued = SaveFormats.LoadSingle(SaveFormats.ExportBytes(psu, ExportFormat.Psu).AsSpan(0, 400000).ToArray(), "x.psu", new SaveFormats.Rescue());
     rc.Import(rescued);
     Check(rc.Entries.Count == 1 && rc.Check().Count == 0, "Geretteter Save auf Karte importiert, Karte konsistent");
+}
+
+// robustness: oversized ("zip bomb") CBS is rejected instead of eating memory
+{
+    var bomb = new Ps2Save { DirName = "BABOMB-00000" };
+    bomb.Files.Add(new Ps2SaveFile { Name = "big", Data = new byte[70 * 1024 * 1024] });
+    var cbs = SaveFormats.ExportBytes(new SaveGame { Ps2 = bomb }, ExportFormat.Cbs);
+    BitConverter.GetBytes(1000).CopyTo(cbs, 12); // header lies about the unpacked size
+    string msg = "";
+    try { SaveFormats.LoadSingle(cbs, "bomb.cbs"); } catch (InvalidDataException ex) { msg = ex.Message; }
+    Check(cbs.Length < 1024 * 1024 && msg.Contains("MB", StringComparison.Ordinal), $"CBS-Bombe ({cbs.Length:#,0} Bytes) abgewiesen: {msg}");
+    Check(Directory.Exists(AppPaths.DataDir), "Datenordner verfügbar: " + AppPaths.DataDir);
 }
 
 // LZARI raw roundtrips

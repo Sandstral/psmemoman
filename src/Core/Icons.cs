@@ -242,6 +242,9 @@ public static class IconRenderer
         if (lights.Count == 0) { lights.Add((0.4f, 0.4f, -0.8f, 0.5f, 0.5f, 0.5f)); }
 
         var tex = m.Texture;
+        // allocated once (not per triangle: stackalloc inside the loop could overflow the stack on big icons)
+        Span<float> lr = stackalloc float[3], lg = stackalloc float[3], lb = stackalloc float[3];
+        Span<int> idx = stackalloc int[3];
         for (int tri = 0; tri + 2 < vc; tri += 3)
         {
             int i0 = tri, i1 = tri + 1, i2 = tri + 2;
@@ -255,8 +258,7 @@ public static class IconRenderer
             if (bx0 > bx1 || by0 > by1) continue;
 
             // per-vertex lighting (Gouraud)
-            Span<float> lr = stackalloc float[3], lg = stackalloc float[3], lb = stackalloc float[3];
-            int[] idx = { i0, i1, i2 };
+            idx[0] = i0; idx[1] = i1; idx[2] = i2;
             for (int k = 0; k < 3; k++)
             {
                 int v = idx[k];

@@ -18,7 +18,7 @@ public static class CardIO
     {
         get
         {
-            string d = Path.Combine(AppContext.BaseDirectory, "Backups");
+            string d = Path.Combine(AppPaths.DataDir, "Backups");
             Directory.CreateDirectory(d);
             return d;
         }

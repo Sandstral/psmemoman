@@ -35,7 +35,7 @@ public sealed class Ps2FolderCard : MemoryCard
         foreach (var sub in Directory.GetDirectories(FilePath).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
         {
             string name = Path.GetFileName(sub);
-            if (name.StartsWith('.') || name.EndsWith(".mcmtmp")) continue;
+            if (name.StartsWith('.') || name.EndsWith(".mcmtmp", StringComparison.OrdinalIgnoreCase)) continue;
             try
             {
                 var save = SaveFormats.LoadPs2Folder(sub);

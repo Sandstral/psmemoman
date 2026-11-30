@@ -73,7 +73,7 @@ public sealed class NewCardDialog : DarkForm
             bool sel = (e.State & DrawItemState.Selected) != 0;
             using var b = new SolidBrush(sel ? Theme.SelectedFocus : e.Index % 2 == 0 ? Theme.Row : Theme.RowAlt);
             e.Graphics.FillRectangle(b, e.Bounds);
-            bool ps2 = ((NewCardType)e.Index).ToString().StartsWith("Ps2");
+            bool ps2 = ((NewCardType)e.Index).ToString().StartsWith("Ps2", StringComparison.Ordinal);
             CardArt.DrawCard(e.Graphics, new RectangleF(e.Bounds.X + Dpi.S(6), e.Bounds.Y + Dpi.S(3), Dpi.S(22), e.Bounds.Height - Dpi.S(6)), ps2);
             TextRenderer.DrawText(e.Graphics, _list.Items[e.Index]!.ToString(), Theme.Normal,
                 new Rectangle(e.Bounds.X + Dpi.S(36), e.Bounds.Y, e.Bounds.Width - Dpi.S(40), e.Bounds.Height), Theme.Text,
@@ -191,8 +191,8 @@ public sealed class PropertiesDialog : DarkForm
         };
         if (s.Ps2 != null)
         {
-            lines.Add((L.T("Erstellt", "Created"), s.Ps2.Created.ToLocal()?.ToString("dd.MM.yyyy HH:mm:ss") ?? "–"));
-            lines.Add((L.T("Geändert", "Modified"), s.Ps2.Modified.ToLocal()?.ToString("dd.MM.yyyy HH:mm:ss") ?? "–"));
+            lines.Add((L.T("Erstellt", "Created"), s.Ps2.Created.ToLocal()?.ToString(Theme.DateFormatSec, System.Globalization.CultureInfo.InvariantCulture) ?? "–"));
+            lines.Add((L.T("Geändert", "Modified"), s.Ps2.Modified.ToLocal()?.ToString(Theme.DateFormatSec, System.Globalization.CultureInfo.InvariantCulture) ?? "–"));
             lines.Add((L.T("Attribute", "Attributes"), $"0x{s.Ps2.Mode:X4}" + ((s.Ps2.Mode & Ps2DirEntry.DfProtected) != 0 ? L.T(" (kopiergeschützt)", " (copy protected)") : "")));
             if (s.Ps2.Warnings.Count > 0) lines.Add((L.T("Hinweise", "Notes"), string.Join(" ", s.Ps2.Warnings)));
         }
@@ -243,7 +243,7 @@ public sealed class PropertiesDialog : DarkForm
         var rows = new List<string[]>();
         if (s.Ps2 != null)
             foreach (var f in s.Ps2.Files)
-                rows.Add(new[] { f.Name, f.Data.Length.ToString("#,0") + " B", f.Modified.ToLocal()?.ToString("dd.MM.yyyy HH:mm") ?? "" });
+                rows.Add(new[] { f.Name, f.Data.Length.ToString("#,0") + " B", f.Modified.ToLocal()?.ToString(Theme.DateFormat, System.Globalization.CultureInfo.InvariantCulture) ?? "" });
         else
             rows.Add(new[] { s.Ps1!.FileName, s.Ps1.Data.Length.ToString("#,0") + " B", "" });
         string[] heads = { L.T("Datei", "File"), L.T("Größe", "Size"), L.T("Geändert", "Modified") };
@@ -481,7 +481,7 @@ public sealed class BackupDialog : DarkForm
             string when = f.Name;
             var m = System.Text.RegularExpressions.Regex.Match(f.Name, @"\.(\d{8})_(\d{6})_\d{3}\.bak$");
             if (m.Success && DateTime.TryParseExact(m.Groups[1].Value + m.Groups[2].Value, "yyyyMMddHHmmss", null,
-                    System.Globalization.DateTimeStyles.None, out var dt)) when = dt.ToString("dd.MM.yyyy HH:mm:ss");
+                    System.Globalization.DateTimeStyles.None, out var dt)) when = dt.ToString(Theme.DateFormatSec, System.Globalization.CultureInfo.InvariantCulture);
             string content;
             try
             {
